@@ -1,52 +1,33 @@
 <?php
-declare(strict_types=1);
+// backup-service/list.php — daftar file .sql di HDD PC backup + 20 log terakhir dari Cloud DB
+require __DIR__ . '/_lib.php';
+requireSecret();
 
-require_once __DIR__ . '/common.php';
+$dir = backupDir();
+$files = glob($dir . 'backup_*.sql') ?: [];
+usort($files, fn($a, $b) => filemtime($b) <=> filemtime($a));
 
-if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
-    header('Allow: GET');
-    backupJsonError('Metode HTTP tidak diizinkan. Gunakan GET.', 405);
-}
-
-$config = backupConfig();
-requireBackupToken($config);
-
-$backupDir = rtrim($config['backup_dir'], '/\\') . DIRECTORY_SEPARATOR;
-$localFiles = [];
-
-if (is_dir($backupDir)) {
-    $files = glob($backupDir . '*.sql') ?: [];
-    usort($files, static fn(string $a, string $b): int => (int)filemtime($b) <=> (int)filemtime($a));
-
-    foreach ($files as $file) {
-        $sizeBytes = (int)filesize($file);
-        $localFiles[] = [
-            'filename'        => basename($file),
-            'size_bytes'      => $sizeBytes,
-            'size_kb'         => round($sizeBytes / 1024, 2),
-            'modified_at_utc' => gmdate('Y-m-d\TH:i:s\Z', (int)filemtime($file)),
-        ];
-    }
-}
+$local = array_map(fn($f) => [
+    'filename'     => basename($f),
+    'size_bytes'   => filesize($f),
+    'size_kb'      => round(filesize($f) / 1024, 2),
+    'modified_utc' => gmdate('Y-m-d\TH:i:s\Z', filemtime($f)),
+], $files);
 
 $logs = [];
 $dbStatus = 'online';
 try {
-    $pdo = backupPdo($config['db']);
-    $stmt = $pdo->query(
+    $logs = cloudPdo()->query(
         'SELECT id, requested_by, type, filename, status, size_bytes, message, created_at
-         FROM backup_logs
-         ORDER BY id DESC
-         LIMIT 20'
-    );
-    $logs = $stmt->fetchAll();
+         FROM backup_logs ORDER BY id DESC LIMIT 20'
+    )->fetchAll();
 } catch (Throwable $e) {
     $dbStatus = 'offline';
 }
 
-backupJsonOk([
+ok([
     'cloud_db_status' => $dbStatus,
-    'total_files'     => count($localFiles),
-    'local_files'     => $localFiles,
+    'total_files'     => count($local),
+    'files'           => $local,
     'backup_logs'     => $logs,
 ]);

@@ -1,84 +1,58 @@
 <?php
-declare(strict_types=1);
+// backup-service/restore.php — pulihkan Cloud DB dari file .sql di HDD PC backup
+//   POST  header X-Backup-Token / X-Shared-Secret
+//   body  {"filename":"backup_YYYYMMDD_HHMMSS.sql","requested_by":<user id admin>}
+require __DIR__ . '/_lib.php';
 
-require_once __DIR__ . '/common.php';
-
-if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-    header('Allow: POST');
-    backupJsonError('Metode HTTP tidak diizinkan. Gunakan POST.', 405);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    fail('Gunakan metode POST.', 405);
 }
+requireSecret();
 
-$config = backupConfig();
-$body = readBackupRequestBody();
-requireBackupToken($config, $body);
+$c = backupConfig();
+$body = requestBody();
+$fileName = basename((string)($body['filename'] ?? $body['file_name'] ?? ''));
 
-$requestedFile = (string)($body['filename'] ?? $body['file_name'] ?? '');
-$filename = basename($requestedFile);
-
-if ($filename === '' || !preg_match('/^backup_\d{8}_\d{6}\.sql$/', $filename)) {
-    backupJsonError('Nama file backup tidak valid. Format wajib: backup_YYYYMMDD_HHMMSS.sql', 400);
+if (!validBackupName($fileName)) {
+    fail('Nama file backup tidak valid.', 422);
 }
-
-$backupDir = rtrim($config['backup_dir'], '/\\') . DIRECTORY_SEPARATOR;
-$fullPath = $backupDir . $filename;
-
+$fullPath = backupDir() . $fileName;
 if (!is_file($fullPath)) {
-    backupJsonError("File backup '{$filename}' tidak ditemukan di penyimpanan lokal.", 404);
+    fail("File backup '{$fileName}' tidak ditemukan di PC backup.", 404);
 }
 
-$db = $config['db'];
-$args = [
-    $config['mysql_cli_path'],
-    '--host=' . (string)($db['host'] ?? ''),
-    '--port=' . (string)((int)($db['port'] ?? 3306)),
-    '--user=' . (string)($db['user'] ?? ''),
-    '--password=' . (string)($db['pass'] ?? ''),
-];
+$command = sprintf(
+    '"%s" %s %s < %s 2>&1',
+    $c['mysql_path'],
+    mysqlArgs(),
+    escapeshellarg((string)$c['db']['name']),
+    escapeshellarg($fullPath)
+);
+exec($command, $output, $code);
+$success = $code === 0;
+$detail = trim(implode("\n", $output));
 
-$sslCa = (string)($db['ssl_ca'] ?? '');
-if (!isLocalDbHost((string)($db['host'] ?? '')) || $sslCa !== '') {
-    if ($sslCa !== '' && is_readable($sslCa)) {
-        $args[] = '--ssl-ca=' . $sslCa;
-    } else {
-        $args[] = '--ssl-mode=REQUIRED';
+// Catat restore ke backup_logs (setelah data pulih). Waktu dari Cloud DB.
+$requestedBy = (int)($body['requested_by'] ?? 0);
+try {
+    $pdo = cloudPdo();
+    if ($requestedBy <= 0) {
+        $requestedBy = (int)$pdo->query("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")->fetchColumn();
     }
-}
-
-$args[] = (string)($db['name'] ?? '');
-
-$result = runBackupProcess($args, null, $fullPath);
-$isSuccess = ($result['exit_code'] === 0);
-$sizeBytes = (int)filesize($fullPath);
-$notes = $isSuccess
-    ? "Database dipulihkan dari {$filename}"
-    : ($result['stderr'] !== '' ? $result['stderr'] : 'Proses mysql import gagal.');
-
-$requestedBy = isset($body['requested_by']) && is_numeric($body['requested_by']) ? (int)$body['requested_by'] : 0;
-if ($requestedBy > 0) {
-    try {
-        $pdo = backupPdo($db);
-        $stmt = $pdo->prepare(
-            "INSERT INTO backup_logs (requested_by, type, filename, status, size_bytes, message)
-             VALUES (:requested_by, 'restore', :filename, :status, :size_bytes, :message)"
-        );
-        $stmt->execute([
-            ':requested_by' => $requestedBy,
-            ':filename'     => $filename,
-            ':status'       => $isSuccess ? 'success' : 'failed',
-            ':size_bytes'   => $sizeBytes,
-            ':message'      => mb_substr($notes, 0, 255),
+    $pdo->prepare("INSERT INTO backup_logs (requested_by, type, filename, status, size_bytes, message)
+                   VALUES (:u, 'restore', :f, :s, :sz, :m)")
+        ->execute([
+            ':u'  => $requestedBy,
+            ':f'  => $fileName,
+            ':s'  => $success ? 'success' : 'failed',
+            ':sz' => filesize($fullPath),
+            ':m'  => mb_substr($success ? 'Database dipulihkan dari PC backup' : 'Restore gagal: ' . $detail, 0, 255),
         ]);
-    } catch (Throwable $e) {
-        // Tetap kembalikan response JSON meskipun logging gagal
-    }
+} catch (Throwable $e) {
+    // Log gagal dicatat tidak membatalkan hasil restore
 }
 
-if (!$isSuccess) {
-    backupJsonError('Proses restore gagal: ' . $notes, 500);
+if (!$success) {
+    fail('Restore gagal: ' . mb_substr($detail, 0, 200), 500);
 }
-
-backupJsonOk([
-    'restored_from' => $filename,
-    'size_bytes'    => $sizeBytes,
-    'message'       => 'Restore Cloud Database berhasil dilakukan.',
-]);
+ok(['restored_from' => $fileName, 'message' => 'Restore Cloud Database berhasil.']);

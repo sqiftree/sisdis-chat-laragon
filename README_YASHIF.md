@@ -7,6 +7,7 @@
 - **Schema & Seed:** Sudah diimpor (`database/schema.sql` dan `database/seed.sql`) — **tidak perlu impor ulang**.
   - 3 tabel: `users`, `messages`, `backup_logs`.
   - 8 akun aplikasi: `laura`, `giska`, `wawa`, `yashif` (`admin`), `wantech` (`admin`), `ayu`, `bima`, `citra` *(password login aplikasi default: `sisdis123`)*.
+- **Migrasi wajib sekali (TiDB):** jalankan `database/migrations/001_tidb_auto_id_cache.sql` agar ID pesan urut naik secara global di semua node TiDB (`AUTO_ID_CACHE=1`). Tanpa ini polling pesan bisa melewatkan pesan dan urutan chat bisa salah. Cek dengan `SHOW CREATE TABLE messages;`.
 - **Kredensial & Sertifikat:** Detail `host`, `port`, `user`, `pass`, dan file sertifikat `ca.pem` dibagikan terpisah lewat chat privat grup. **Jangan pernah commit `config.local.php` atau `*.pem` ke Git.**
 
 ---
@@ -38,8 +39,8 @@
            'pass' => 'ISI_PASSWORD_DARI_CHAT_GRUP',
            'ssl_ca' => __DIR__ . '/certs/ca.pem',
        ],
-       'backup_service_url' => '', // nanti diisi setelah PC Backup Wantech siap
-       'backup_token' => '',
+       'backup_service_url' => 'http://IP_PC_WANTECH/sisdis-wa-arch/backup-service/backup.php',
+       'backup_token' => 'SAMA_DENGAN_shared_secret_WANTECH',
    ];
    ```
 5. Buka halaman status di browser:
@@ -64,7 +65,8 @@
 3. Salin `backup-service\config\config.example.php` menjadi `backup-service\config\config.local.php`, lalu isi:
    - `mysqldump_path` & `mysql_cli_path`: arahkan ke folder `bin\mysql\<versi>\bin\` di Laragon PC Backup.
    - `backup_dir`: folder di luar `www`, misalnya `C:/laragon/backup-sisdis`.
-   - `shared_secret`: token acak panjang.
+   - `shared_secret`: token acak panjang (sama dengan `backup_token` di app tiap laptop).
+   - `dump_options`: biarkan default (sudah disesuaikan untuk TiDB).
    - Blok `db`:
      ```php
      'db' => [

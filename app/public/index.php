@@ -1,2 +1,3 @@
 <?php
-require __DIR__ . '/status.php';
+header('Location: login.php');
+exit;
