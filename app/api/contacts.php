@@ -28,17 +28,20 @@ try {
                lm.body AS last_body, lm.created_at AS last_created_at
         FROM users u
         LEFT JOIN (
-            SELECT CASE WHEN m.sender_id = :me1 THEN m.receiver_id ELSE m.sender_id END AS partner_id,
-                   MAX(m.id) AS last_id
-            FROM messages m
-            WHERE m.sender_id = :me2 OR m.receiver_id = :me4
-            GROUP BY CASE WHEN m.sender_id = :me5 THEN m.receiver_id ELSE m.sender_id END
+            SELECT conv.partner_id, MAX(conv.id) AS last_id
+            FROM (
+                SELECT m.id,
+                       CASE WHEN m.sender_id = :me1 THEN m.receiver_id ELSE m.sender_id END AS partner_id
+                FROM messages m
+                WHERE m.sender_id = :me2 OR m.receiver_id = :me4
+            ) conv
+            GROUP BY conv.partner_id
         ) last ON last.partner_id = u.id
         LEFT JOIN messages lm ON lm.id = last.last_id
         WHERE u.id <> :me3
           AND u.password_hash <> 'disabled'
     ";
-    $params = [':me1' => $meId, ':me2' => $meId, ':me3' => $meId, ':me4' => $meId, ':me5' => $meId];
+    $params = [':me1' => $meId, ':me2' => $meId, ':me3' => $meId, ':me4' => $meId];
 
     if ($q !== '') {
         $sql .= ' AND (u.username LIKE :q1 OR u.display_name LIKE :q2)';

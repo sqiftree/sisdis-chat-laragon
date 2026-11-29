@@ -17,9 +17,16 @@ const App = {
         let res, json;
         try {
             res = await fetch('api/' + path, opts);
-            json = await res.json();
         } catch {
-            throw Object.assign(new Error('Server aplikasi tidak dapat dijangkau.'), {status: 0});
+            throw Object.assign(new Error('Server aplikasi tidak dapat dijangkau. Cek Apache di Laragon menyala.'), {status: 0});
+        }
+        const text = await res.text();
+        try {
+            json = JSON.parse(text);
+        } catch {
+            // Biasanya PHP error/warning tercetak sebagai HTML: tampilkan potongannya
+            const isi = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+            throw Object.assign(new Error('Balasan server bukan JSON: ' + (isi || '(kosong)')), {status: res.status});
         }
         if (!json.ok) {
             const msg = (json.error || 'Terjadi kesalahan.') + (json.detail ? ' — ' + json.detail : '');
