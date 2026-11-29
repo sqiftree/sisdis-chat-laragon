@@ -64,3 +64,14 @@ function readRequestBody(): array
 
     return [];
 }
+
+/**
+ * Detail error untuk debugging. Selalu ditulis ke log PHP/Apache; ikut dikirim ke browser
+ * hanya jika 'debug' => true di config.local.php (matikan lagi saat demo).
+ */
+function debugDetail(Throwable $e): array
+{
+    error_log('[sisdis] ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    $debug = function_exists('appConfig') && !empty(appConfig()['debug']);
+    return $debug ? ['detail' => $e->getMessage()] : [];
+}

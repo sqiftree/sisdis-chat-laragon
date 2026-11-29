@@ -21,7 +21,10 @@ const App = {
         } catch {
             throw Object.assign(new Error('Server aplikasi tidak dapat dijangkau.'), {status: 0});
         }
-        if (!json.ok) throw Object.assign(new Error(json.error || 'Terjadi kesalahan.'), {status: res.status, data: json.data});
+        if (!json.ok) {
+            const msg = (json.error || 'Terjadi kesalahan.') + (json.detail ? ' — ' + json.detail : '');
+            throw Object.assign(new Error(msg), {status: res.status, data: json.data});
+        }
         return json.data;
     },
 

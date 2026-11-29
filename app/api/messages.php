@@ -160,5 +160,5 @@ try {
         'server_time_utc' => databaseTime($config['db']),
     ]);
 } catch (Throwable $e) {
-    jsonError('Gagal memproses pesan. Periksa koneksi database.', 500);
+    jsonError('Gagal memproses pesan. Periksa koneksi database.', 500, debugDetail($e));
 }

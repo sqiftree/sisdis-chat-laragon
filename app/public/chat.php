@@ -49,15 +49,35 @@ const tampil = new Set(); // id pesan yang sudah dirender (cegah dobel)
 const belumDibaca = {};   // {userId: jumlah}
 
 // ---------- Daftar kontak ----------
+function infoKontak(teks, error = false) {
+    const li = document.createElement('li');
+    li.className = 'info' + (error ? ' error' : '');
+    li.textContent = teks;
+    daftar.replaceChildren(li);
+}
+
 async function muatKontak() {
     const q = document.querySelector('#cari').value.trim();
-    const data = await App.api('contacts.php' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    let data;
+    try {
+        data = await App.api('contacts.php' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    } catch (e) {
+        if (e.status === 401) location.href = 'login.php';
+        infoKontak('Gagal memuat kontak: ' + e.message + ' (HTTP ' + e.status + ')', true);
+        return;
+    }
     kontak = data.contacts;
     for (const k of kontak) if (k.last_message) inboxId = Math.max(inboxId, k.last_message.id);
     renderKontak();
 }
 
 function renderKontak() {
+    if (!kontak.length) {
+        infoKontak(document.querySelector('#cari').value.trim()
+            ? 'Kontak tidak ditemukan.'
+            : 'Belum ada kontak lain di database. Cek seed.sql sudah dijalankan.');
+        return;
+    }
     daftar.replaceChildren(...kontak.map(k => {
         const li = document.createElement('li');
         li.classList.toggle('aktif', aktif?.id === k.id);

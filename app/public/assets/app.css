@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 :root{--hijau:#19775e;--hijau-muda:#d9fdd3;--bg:#eef3f1;--teks:#192e2a;--abu:#667781;--garis:#dde5e2;--merah:#c0392b}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--teks);background:var(--bg)}
@@ -38,6 +39,8 @@ header.top button{background:#fff;color:var(--hijau);padding:.3rem .8rem}
 .kontak li{padding:.7rem 1rem;border-bottom:1px solid var(--garis);cursor:pointer}
 .kontak li:hover{background:#f5f6f6}
 .kontak li.aktif{background:#e9edef}
+.kontak li.info{cursor:default;color:var(--abu);font-size:.9rem}
+.kontak li.info.error{color:var(--merah)}
 .kontak li .nama{font-weight:600;display:flex;justify-content:space-between;gap:.5rem}
 .kontak li .nama small{font-weight:400;color:var(--abu)}
 .kontak li .cuplik{color:var(--abu);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
