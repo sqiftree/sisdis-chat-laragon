@@ -1,108 +1,93 @@
 <?php
-// backup-service/backup.php
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Content-Type, X-Shared-Secret');
+declare(strict_types=1);
 
-$config = require __DIR__ . '/config.local.php';
+require_once __DIR__ . '/common.php';
 
-// 1. Validasi Shared Secret (bisa lewat Header X-Shared-Secret atau POST/GET)
-$headers = function_exists('getallheaders') ? getallheaders() : [];
-$clientSecret = $headers['X-Shared-Secret'] 
-    ?? $headers['x-shared-secret'] 
-    ?? $_POST['shared_secret'] 
-    ?? $_GET['shared_secret'] 
-    ?? '';
-
-if (!hash_equals($config['shared_secret'], $clientSecret)) {
-    http_response_code(401);
-    echo json_encode([
-        'status'  => 'error',
-        'message' => 'Unauthorized: shared_secret tidak valid.'
-    ]);
-    exit;
+if (strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    header('Allow: POST');
+    backupJsonError('Metode HTTP tidak diizinkan. Gunakan POST.', 405);
 }
 
-// 2. Koneksi PDO ke Cloud Database untuk logging
+$config = backupConfig();
+$body = readBackupRequestBody();
+requireBackupToken($config, $body);
+
 $db = $config['db'];
-try {
-    $dsn = "mysql:host={$db['host']};port={$db['port']};dbname={$db['name']};charset=utf8mb4";
-    $pdo = new PDO($dsn, $db['user'], $db['pass'], [
-    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-    PDO::MYSQL_ATTR_SSL_CA => 'C:/laragon/etc/ssl/cacert.pem',
-    PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT => false,
-    ]);
-} catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'status'  => 'error',
-        'message' => 'Gagal terhubung ke Cloud DB: ' . $e->getMessage()
-    ]);
-    exit;
+$backupDir = rtrim($config['backup_dir'], '/\\') . DIRECTORY_SEPARATOR;
+if (!is_dir($backupDir) && !mkdir($backupDir, 0750, true) && !is_dir($backupDir)) {
+    backupJsonError('Gagal menyiapkan direktori backup lokal.', 500);
 }
 
-// 3. Siapkan direktori HDD lokal & nama file backup
-$backupDir = rtrim($config['storage']['backup_dir'], '/\\') . DIRECTORY_SEPARATOR;
-if (!is_dir($backupDir)) {
-    mkdir($backupDir, 0777, true);
+$timestamp = gmdate('Ymd_His');
+$filename = "backup_{$timestamp}.sql";
+$fullPath = $backupDir . $filename;
+
+$args = [
+    $config['mysqldump_path'],
+    '--host=' . (string)($db['host'] ?? ''),
+    '--port=' . (string)((int)($db['port'] ?? 3306)),
+    '--user=' . (string)($db['user'] ?? ''),
+    '--password=' . (string)($db['pass'] ?? ''),
+    '--single-transaction',
+    '--set-gtid-purged=OFF',
+];
+
+$sslCa = (string)($db['ssl_ca'] ?? '');
+if (!isLocalDbHost((string)($db['host'] ?? '')) || $sslCa !== '') {
+    if ($sslCa !== '' && is_readable($sslCa)) {
+        $args[] = '--ssl-ca=' . $sslCa;
+    } else {
+        $args[] = '--ssl-mode=REQUIRED';
+    }
 }
 
-$triggeredBy = $_POST['user'] ?? $_GET['user'] ?? 'admin_client';
-$timestamp   = date('Ymd_His');
-$fileName    = "backup_{$db['name']}_{$timestamp}.sql";
-$fullPath    = $backupDir . $fileName;
+$args[] = (string)($db['name'] ?? '');
 
-// 4. Eksekusi perintah mysqldump
-$mysqldump = $config['storage']['mysqldump_path'];
-$command = sprintf(
-    '"%s" --host=%s --port=%s --user=%s --password=%s --ssl-mode=REQUIRED --single-transaction --set-gtid-purged=OFF %s > "%s" 2>&1',
-    $mysqldump,
-    escapeshellarg($db['host']),
-    escapeshellarg($db['port']),
-    escapeshellarg($db['user']),
-    escapeshellarg($db['pass']),
-    escapeshellarg($db['name']),
-    $fullPath
-);
+$result = runBackupProcess($args, $fullPath, null);
+$isSuccess = ($result['exit_code'] === 0 && is_file($fullPath) && filesize($fullPath) > 0);
+$sizeBytes = $isSuccess ? (int)filesize($fullPath) : 0;
 
-exec($command, $output, $returnVar);
-
-// 5. Verifikasi hasil dump & catat ke backup_logs
-$isSuccess = ($returnVar === 0 && file_exists($fullPath) && filesize($fullPath) > 0);
-$fileSizeKb = $isSuccess ? round(filesize($fullPath) / 1024, 2) : 0;
-$statusStr  = $isSuccess ? 'SUCCESS' : 'FAILED';
-$notes      = $isSuccess ? 'Backup berhasil disimpan ke HDD lokal.' : implode("\n", $output);
-
-if (!$isSuccess && file_exists($fullPath)) {
-    unlink($fullPath); // Hapus file corrupt/kosong jika gagal
+if (!$isSuccess && is_file($fullPath)) {
+    @unlink($fullPath);
 }
 
-$stmt = $pdo->prepare("
-    INSERT INTO backup_logs (file_name, file_path, file_size_kb, action_type, status, triggered_by, notes)
-    VALUES (:file_name, :file_path, :file_size_kb, 'BACKUP', :status, :triggered_by, :notes)
-");
-$stmt->execute([
-    ':file_name'    => $fileName,
-    ':file_path'    => $fullPath,
-    ':file_size_kb' => $fileSizeKb,
-    ':status'       => $statusStr,
-    ':triggered_by' => $triggeredBy,
-    ':notes'        => $notes
+// Jika dipanggil langsung (tanpa log_id dari app/api/backup_request.php) dan requested_by valid (int),
+// catat ke tabel backup_logs sesuai schema.sql. Jika log_id dikirim oleh app server, biarkan app server
+// yang memperbarui baris pending agar tidak terjadi duplikasi log.
+$logId = isset($body['log_id']) && is_numeric($body['log_id']) ? (int)$body['log_id'] : 0;
+$requestedBy = isset($body['requested_by']) && is_numeric($body['requested_by']) ? (int)$body['requested_by'] : 0;
+
+if ($logId === 0 && $requestedBy > 0) {
+    try {
+        $pdo = backupPdo($db);
+        $stmt = $pdo->prepare(
+            "INSERT INTO backup_logs (requested_by, type, filename, status, size_bytes, message)
+             VALUES (:requested_by, 'backup', :filename, :status, :size_bytes, :message)"
+        );
+        $stmt->execute([
+            ':requested_by' => $requestedBy,
+            ':filename'     => $isSuccess ? $filename : null,
+            ':status'       => $isSuccess ? 'success' : 'failed',
+            ':size_bytes'   => $isSuccess ? $sizeBytes : null,
+            ':message'      => mb_substr(
+                $isSuccess ? 'Backup berhasil disimpan di PC backup.' : ($result['stderr'] !== '' ? $result['stderr'] : 'mysqldump gagal.'),
+                0,
+                255
+            ),
+        ]);
+    } catch (Throwable $e) {
+        // Jangan batalkan hasil dump fisik jika logging ke DB gagal
+    }
+}
+
+if (!$isSuccess) {
+    $detail = $result['stderr'] !== '' ? $result['stderr'] : 'Proses mysqldump gagal.';
+    backupJsonError('Proses mysqldump gagal: ' . $detail, 500);
+}
+
+backupJsonOk([
+    'filename'   => $filename,
+    'size_bytes' => $sizeBytes,
+    'size_kb'    => round($sizeBytes / 1024, 2),
+    'message'    => 'Backup database berhasil disimpan ke HDD PC lokal.',
 ]);
-
-if ($isSuccess) {
-    echo json_encode([
-        'status'    => 'success',
-        'message'   => 'Backup database berhasil disimpan ke HDD PC lokal.',
-        'file_name' => $fileName,
-        'size_kb'   => $fileSizeKb,
-        'path'      => $fullPath
-    ]);
-} else {
-    http_response_code(500);
-    echo json_encode([
-        'status'  => 'error',
-        'message' => 'Proses mysqldump gagal.',
-        'detail'  => $notes
-    ]);
-}
