@@ -5,3 +5,5 @@ config.local.php
 !database/seed.sql
 *.pem
 storage/backups/
+backup-service/config.local.php
+backup-service/config/config.local.php
