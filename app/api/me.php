@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/csrf.php';
 
 requireMethod('GET', 'POST', 'PATCH');
 
@@ -22,6 +23,7 @@ try {
 
     // Update profil pribadi sendiri (display_name dan/atau ganti password)
     $body = readRequestBody();
+    requireCsrf($body);
     $displayName = isset($body['display_name']) ? trim((string)$body['display_name']) : $user['display_name'];
     if ($displayName === '' || mb_strlen($displayName) > 80) {
         jsonError('Nama tampilan wajib diisi (maksimal 80 karakter).', 422);

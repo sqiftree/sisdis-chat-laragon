@@ -28,8 +28,9 @@ $args = [
     '--port=' . (string)((int)($db['port'] ?? 3306)),
     '--user=' . (string)($db['user'] ?? ''),
     '--password=' . (string)($db['pass'] ?? ''),
-    '--single-transaction',
-    '--set-gtid-purged=OFF',
+    ...$config['dump_options'],
+    // backup_logs tidak ikut di-dump: riwayat backup/restore tidak boleh ikut mundur saat restore.
+    '--ignore-table=' . (string)($db['name'] ?? '') . '.backup_logs',
 ];
 
 $sslCa = (string)($db['ssl_ca'] ?? '');

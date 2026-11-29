@@ -168,7 +168,7 @@ Isi `config.local.php` (contoh bentuk, sesuaikan nama key dengan `config.example
 
 ```php
 return [
-  'base_url'  => 'http://localhost/sisdis-wa-arch/app/public',
+  'base_url'  => '/sisdis-wa-arch/app/public',   // tidak wajib lagi: halaman memakai URL relatif
   'node_name' => 'laptop-NAMAKAMU',          // tampil di demo (origin_node)
   'db' => [
     'host' => '127.0.0.1',                    // dev lokal; ganti ke host cloud saat siap
@@ -178,12 +178,12 @@ return [
     'pass' => '',
     'ssl_ca' => null,                         // isi path ca.pem untuk cloud DB
   ],
-  'backup_service_url' => 'http://IP-PC-BACKUP/sisdis-wa-arch/backup-service/public',
-  'backup_token'       => 'ISI-TOKEN-ACAK-PANJANG',
+  'backup_service_url' => 'http://IP-PC-BACKUP/sisdis-wa-arch/backup-service/public/backup.php', // URL lengkap ke public/backup.php
+  'backup_token'       => 'SAMA-DENGAN-shared_secret-DI-PC-BACKUP',
 ];
 ```
 
-Buka `http://localhost/sisdis-wa-arch/app/public/status.php` → harus menampilkan "DB connected".
+Buka `http://localhost/sisdis-wa-arch/app/public/status.php` → harus menampilkan "Database terhubung".
 
 ## Langkah 7 — Sambung ke Cloud DB (Bila Pengelola DB Sudah Siap)
 
@@ -199,7 +199,7 @@ Buka `http://localhost/sisdis-wa-arch/app/public/status.php` → harus menampilk
 ## Langkah 8 — Setup PC Backup (hanya anggota pengelola backup)
 
 1. Install Laragon seperti Langkah 2; tempatkan repo yang sama di `C:\laragon\www\sisdis-wa-arch\`.
-2. Isi `backup-service\config\config.local.php`:
+2. Salin `backup-service\config\config.example.php` menjadi `config.local.php`, lalu isi (lihat juga `README_WANTECH.md`):
    ```php
    return [
      'mysqldump_path' => 'C:\\laragon\\bin\\mysql\\<versi-mysql>\\bin\\mysqldump.exe',
@@ -216,7 +216,7 @@ Buka `http://localhost/sisdis-wa-arch/app/public/status.php` → harus menampilk
      ```powershell
      New-NetFirewallRule -DisplayName "Laragon Apache" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private
      ```
-5. Uji dari laptop lain: `http://<IP-PC-BACKUP>/sisdis-wa-arch/backup-service/public/list.php`.
+5. Uji dari laptop lain: `curl http://<IP-PC-BACKUP>/sisdis-wa-arch/backup-service/public/list.php -H "X-Backup-Token: <shared_secret>"` → balasan `{"ok":true,...}`.
 
 ## Langkah 9 — Verifikasi Setup (Semua Harus Ceklis Sebelum Mulai Fase 2)
 

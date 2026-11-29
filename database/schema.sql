@@ -1,5 +1,9 @@
 SET time_zone = '+00:00';
 
+-- AUTO_ID_CACHE=1 (khusus TiDB, diabaikan MySQL/MariaDB): ID auto increment urut naik secara
+-- global di semua node TiDB. Tanpa ini ID hanya urut per node, sehingga polling pesan
+-- (messages.php?after_id=...) bisa melewatkan pesan dan urutan chat bisa salah.
+
 CREATE TABLE IF NOT EXISTS users (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   username      VARCHAR(50)  NOT NULL UNIQUE,
@@ -9,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   role          ENUM('user','admin') NOT NULL DEFAULT 'user',
   created_at    DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   last_login_at DATETIME(3)  NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
 
 CREATE TABLE IF NOT EXISTS messages (
   id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -24,7 +28,7 @@ CREATE TABLE IF NOT EXISTS messages (
   FOREIGN KEY (receiver_id) REFERENCES users(id),
   INDEX idx_conv (sender_id, receiver_id, id),
   INDEX idx_inbox (receiver_id, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
 
 CREATE TABLE IF NOT EXISTS backup_logs (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -36,4 +40,4 @@ CREATE TABLE IF NOT EXISTS backup_logs (
   message       VARCHAR(255) NULL,
   created_at    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   FOREIGN KEY (requested_by) REFERENCES users(id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 /*T![auto_id_cache] AUTO_ID_CACHE=1 */;

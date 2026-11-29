@@ -61,3 +61,10 @@ Body JSON:
   "requested_by": 5
 }
 ```
+
+## Catatan Integrasi (sinkronisasi dengan UI Wawa)
+
+- **Opsi mysqldump untuk TiDB:** `common.php` memakai default `--single-transaction --skip-add-locks --no-tablespaces --column-statistics=0 --set-gtid-purged=OFF`. Kalau memakai mysqldump MariaDB, timpa lewat `'dump_options'` di `config.local.php`.
+- **`backup_logs` tidak ikut di-dump** (`--ignore-table`), supaya riwayat backup/restore tidak ikut mundur saat restore.
+- **Restore dari aplikasi:** admin (`yashif`/`wantech`) membuka **Profil & Backup → Pemulihan Database** → pilih file → konfirmasi 2 langkah. App server (`app/api/backup_restore.php`) meneruskan ke `public/list.php` dan `public/restore.php` dengan `requested_by` = id admin.
+- `backup_service_url` di config app tiap laptop: `http://<IP-PC-BACKUP>/sisdis-wa-arch/backup-service/public/backup.php`.

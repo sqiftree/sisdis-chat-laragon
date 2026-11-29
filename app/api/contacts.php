@@ -20,22 +20,28 @@ try {
     $meId = (int)$me['id'];
     $q = trim((string)($_GET['q'] ?? ''));
 
+    // Pesan terakhir per lawan bicara dihitung lewat derived table (tanpa subquery berkorelasi
+    // di dalam JOIN ... ON), supaya jalan sama di MySQL, MariaDB, dan TiDB.
     $sql = "
         SELECT u.id, u.username, u.display_name,
                lm.id AS last_message_id, lm.sender_id AS last_sender_id,
                lm.body AS last_body, lm.created_at AS last_created_at
         FROM users u
-        LEFT JOIN messages lm ON lm.id = (
-            SELECT m.id FROM messages m
-            WHERE (m.sender_id = :me1 AND m.receiver_id = u.id)
-               OR (m.sender_id = u.id AND m.receiver_id = :me2)
-            ORDER BY m.id DESC
-            LIMIT 1
-        )
+        LEFT JOIN (
+            SELECT conv.partner_id, MAX(conv.id) AS last_id
+            FROM (
+                SELECT m.id,
+                       CASE WHEN m.sender_id = :me1 THEN m.receiver_id ELSE m.sender_id END AS partner_id
+                FROM messages m
+                WHERE m.sender_id = :me2 OR m.receiver_id = :me4
+            ) conv
+            GROUP BY conv.partner_id
+        ) last ON last.partner_id = u.id
+        LEFT JOIN messages lm ON lm.id = last.last_id
         WHERE u.id <> :me3
           AND u.password_hash <> 'disabled'
     ";
-    $params = [':me1' => $meId, ':me2' => $meId, ':me3' => $meId];
+    $params = [':me1' => $meId, ':me2' => $meId, ':me3' => $meId, ':me4' => $meId];
 
     if ($q !== '') {
         $sql .= ' AND (u.username LIKE :q1 OR u.display_name LIKE :q2)';
@@ -67,5 +73,5 @@ try {
         'server_time_utc' => databaseTime($config['db']),
     ]);
 } catch (Throwable $e) {
-    jsonError('Gagal memuat daftar kontak.', 500);
+    jsonError('Gagal memuat daftar kontak.', 500, debugDetail($e));
 }

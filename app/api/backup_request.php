@@ -24,6 +24,7 @@ require_once __DIR__ . '/../src/auth.php';
 require_once __DIR__ . '/../src/csrf.php';
 
 requireMethod('GET', 'POST');
+set_time_limit(180);
 
 function backupLogView(array $row): array
 {

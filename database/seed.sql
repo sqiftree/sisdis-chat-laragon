@@ -1,6 +1,9 @@
 -- Seed akun kelompok & akun demo (password default: sisdis123)
 -- Hash dihasilkan menggunakan bcrypt ($2y$10$), kompatibel dengan password_verify() PHP.
 
+-- Sesi UTC supaya created_at (CURRENT_TIMESTAMP) tersimpan sebagai UTC, sama seperti app server.
+SET time_zone = '+00:00';
+
 INSERT INTO users (username, email, display_name, password_hash, role)
 SELECT 'laura', 'laura@sisdis.local', 'Laura', '$2y$10$PQz72Imv/XO6uq0Xs2EEPO5IpdYti3hIhDKKf/c89o59fZZ.uIbhu', 'user'
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'laura');

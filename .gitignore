@@ -3,6 +3,8 @@ config.local.php
 *.sql
 !database/schema.sql
 !database/seed.sql
+!database/migrations/
+!database/migrations/*.sql
 *.pem
 storage/backups/
 backup-service/config.local.php

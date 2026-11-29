@@ -7,9 +7,18 @@ try {
     $config = appConfig();
     $start = hrtime(true);
     $utc = databaseTime($config['db']);
+    $fetchedMs = round((hrtime(true) - $start) / 1e6);
+
+    // Backup sukses terakhir (hanya waktu & status, tanpa data pribadi)
+    $last = getPdo()->query(
+        "SELECT created_at FROM backup_logs WHERE type = 'backup' AND status = 'success' ORDER BY id DESC LIMIT 1"
+    )->fetchColumn();
+
     echo json_encode(['ok' => true, 'data' => [
-        'node_name' => $config['node_name'], 'server_time_utc' => $utc,
-        'fetched_in_ms' => round((hrtime(true) - $start) / 1e6),
+        'node_name' => $config['node_name'],
+        'server_time_utc' => $utc,
+        'fetched_in_ms' => $fetchedMs,
+        'last_backup_utc' => $last ? str_replace(' ', 'T', (string)$last) . 'Z' : null,
     ]], JSON_THROW_ON_ERROR);
 } catch (Throwable $e) {
     http_response_code(503);

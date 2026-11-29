@@ -7,6 +7,19 @@ declare(strict_types=1);
  * dan format respons JSON dengan app/api/backup_request.php serta database/schema.sql.
  */
 
+// mysqldump/import ke Cloud DB bisa lebih dari 30 detik; di Windows batas waktu PHP dihitung jam dinding.
+set_time_limit(300);
+
+/**
+ * Opsi mysqldump (MySQL 8 client) yang aman untuk TiDB Cloud:
+ *  --column-statistics=0 : TiDB tidak punya information_schema.COLUMN_STATISTICS
+ *  --no-tablespaces      : user TiDB Cloud tidak punya hak PROCESS
+ *  --skip-add-locks      : jangan tulis LOCK TABLES ke file (aman saat restore ke TiDB)
+ *  --set-gtid-purged=OFF : TiDB tidak memakai GTID
+ * Bisa ditimpa lewat 'dump_options' di config.local.php (mis. saat memakai mysqldump MariaDB).
+ */
+const DEFAULT_DUMP_OPTIONS = '--single-transaction --skip-add-locks --no-tablespaces --column-statistics=0 --set-gtid-purged=OFF';
+
 function backupJsonHeaders(): void
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -54,6 +67,7 @@ function backupConfig(): array
                     'mysql_cli_path' => (string)($raw['mysql_cli_path'] ?? $storage['mysql_cli_path'] ?? $storage['mysql_path'] ?? 'mysql'),
                     'backup_dir'     => (string)($raw['backup_dir'] ?? $storage['backup_dir'] ?? (__DIR__ . '/storage/backups')),
                     'shared_secret'  => (string)($raw['shared_secret'] ?? ''),
+                    'dump_options'   => preg_split('/\s+/', trim((string)($raw['dump_options'] ?? DEFAULT_DUMP_OPTIONS)), -1, PREG_SPLIT_NO_EMPTY),
                     'db'             => is_array($raw['db'] ?? null) ? $raw['db'] : [],
                 ];
                 return $config;
