@@ -5,11 +5,11 @@ declare(strict_types=1);
  * Pemulihan database dari PC Backup — KHUSUS ADMIN (PRD 9.4).
  *
  * GET  backup_restore.php
- *      Daftar file .sql di PC backup (diteruskan ke backup-service/list.php).
+ *      Daftar file .sql di PC backup (diteruskan ke backup-service/public/list.php).
  *
  * POST backup_restore.php   {filename, confirm: "RESTORE", csrf_token}
  *      Konfirmasi 2 langkah: UI meminta admin mengetik RESTORE.
- *      Diteruskan ke backup-service/restore.php; log restore dicatat oleh backup service.
+ *      Diteruskan ke backup-service/public/restore.php; log restore dicatat oleh backup service.
  *
  * URL list/restore diturunkan dari backup_service_url (…/backup.php -> …/list.php, …/restore.php).
  */
@@ -67,7 +67,7 @@ try {
 
     if (strtoupper($_SERVER['REQUEST_METHOD']) === 'GET') {
         $data = backupServiceCall('list.php', null, 15);
-        jsonResponse(['files' => $data['files'] ?? []]);
+        jsonResponse(['files' => $data['files'] ?? $data['local_files'] ?? []]);
     }
 
     $body = readRequestBody();

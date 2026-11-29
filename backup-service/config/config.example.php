@@ -8,7 +8,6 @@ return [
     // Default sudah cocok untuk MySQL 8 client + TiDB Cloud. Kalau pakai mysqldump MariaDB,
     // hapus --column-statistics=0 dan --set-gtid-purged=OFF.
     'dump_options'   => '--single-transaction --skip-add-locks --no-tablespaces --column-statistics=0 --set-gtid-purged=OFF',
-    'ssl_mode'       => 'REQUIRED',                          // kosongkan '' kalau DB lokal tanpa SSL
     'db' => [
         'host' => '', 'port' => 4000, 'name' => 'sisdis_dev',
         'user' => '', 'pass' => '', 'ssl_ca' => __DIR__ . '/certs/ca.pem',

@@ -39,7 +39,7 @@
            'pass' => 'ISI_PASSWORD_DARI_CHAT_GRUP',
            'ssl_ca' => __DIR__ . '/certs/ca.pem',
        ],
-       'backup_service_url' => 'http://IP_PC_WANTECH/sisdis-wa-arch/backup-service/backup.php',
+       'backup_service_url' => 'http://IP_PC_WANTECH/sisdis-wa-arch/backup-service/public/backup.php',
        'backup_token' => 'SAMA_DENGAN_shared_secret_WANTECH',
    ];
    ```

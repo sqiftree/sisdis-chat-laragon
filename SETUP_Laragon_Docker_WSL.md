@@ -178,7 +178,7 @@ return [
     'pass' => '',
     'ssl_ca' => null,                         // isi path ca.pem untuk cloud DB
   ],
-  'backup_service_url' => 'http://IP-PC-BACKUP/sisdis-wa-arch/backup-service/backup.php', // URL lengkap ke backup.php
+  'backup_service_url' => 'http://IP-PC-BACKUP/sisdis-wa-arch/backup-service/public/backup.php', // URL lengkap ke public/backup.php
   'backup_token'       => 'SAMA-DENGAN-shared_secret-DI-PC-BACKUP',
 ];
 ```
@@ -216,7 +216,7 @@ Buka `http://localhost/sisdis-wa-arch/app/public/status.php` → harus menampilk
      ```powershell
      New-NetFirewallRule -DisplayName "Laragon Apache" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private
      ```
-5. Uji dari laptop lain: `curl http://<IP-PC-BACKUP>/sisdis-wa-arch/backup-service/list.php -H "X-Backup-Token: <shared_secret>"` → balasan `{"ok":true,...}`.
+5. Uji dari laptop lain: `curl http://<IP-PC-BACKUP>/sisdis-wa-arch/backup-service/public/list.php -H "X-Backup-Token: <shared_secret>"` → balasan `{"ok":true,...}`.
 
 ## Langkah 9 — Verifikasi Setup (Semua Harus Ceklis Sebelum Mulai Fase 2)
 

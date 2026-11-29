@@ -26,8 +26,8 @@ Semua endpoint memakai `requireAuth()` dari `auth.php` dan format respons `{ "ok
 ## Kontrak Integrasi untuk Tim
 
 - **Wawa (UI):** kirim token dari `login.php`/`me.php` (`data.csrf_token`) pada setiap `POST` lewat header `X-CSRF-Token` atau field `csrf_token`. Waktu dikirim dalam UTC (`..._utc`, akhiran `Z`); ubah ke WIB saat ditampilkan. Escape `body` sebelum dirender (pakai `textContent`).
-- **Pengelola Backup (`backup-service/backup.php`):** menerima JSON `{log_id, requested_by, origin_node}` dengan header `X-Backup-Token` = `shared_secret`. Balas HTTP 2xx berisi `{"ok":true,"data":{"filename":"backup_YYYYMMDD_HHMMSS.sql","size_bytes":123}}`. Jangan `INSERT` baris `backup_logs` baru karena app server sudah mencatatnya. Kalau perlu, cukup `UPDATE ... WHERE id = log_id`.
-- **Tiap laptop:** isi `node_name` (unik), `backup_service_url` (mis. `http://100.x.x.x/sisdis-wa-arch/backup-service/backup.php`) dan `backup_token` di `app/config/config.local.php`.
+- **Pengelola Backup (`backup-service/public/backup.php`):** menerima JSON `{log_id, requested_by, origin_node}` dengan header `X-Backup-Token` = `shared_secret`. Balas HTTP 2xx berisi `{"ok":true,"data":{"filename":"backup_YYYYMMDD_HHMMSS.sql","size_bytes":123}}`. Jangan `INSERT` baris `backup_logs` baru karena app server sudah mencatatnya. Kalau perlu, cukup `UPDATE ... WHERE id = log_id`.
+- **Tiap laptop:** isi `node_name` (unik), `backup_service_url` (mis. `http://100.x.x.x/sisdis-wa-arch/backup-service/public/backup.php`) dan `backup_token` di `app/config/config.local.php`.
 
 ## Poin Sistem Terdistribusi (untuk presentasi)
 
